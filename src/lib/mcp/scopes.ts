@@ -1,9 +1,8 @@
 /**
  * Scopes and the tools each one unlocks. Membership is exact: `tasks:create`
- * names the single verb, so a later update or delete tool needs a new scope
- * and a reissued token.
+ * names a single verb. New write verbs need a new scope and a reissued token.
  */
-export const MCP_SCOPES = ['tasks:read', 'tasks:create'] as const;
+export const MCP_SCOPES = ['tasks:read', 'tasks:create', 'tasks:update'] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
 
 export const MCP_TOOL_NAMES = [
@@ -12,6 +11,7 @@ export const MCP_TOOL_NAMES = [
     'taskel_search_tasks',
     'taskel_get_task',
     'taskel_create_task',
+    'taskel_update_task',
     'taskel_revoke_current_token',
 ] as const;
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
@@ -23,6 +23,7 @@ export const MCP_TOOL_SCOPES: Readonly<Record<McpToolName, McpScope | null>> = O
     taskel_search_tasks: 'tasks:read',
     taskel_get_task: 'tasks:read',
     taskel_create_task: 'tasks:create',
+    taskel_update_task: 'tasks:update',
     taskel_revoke_current_token: null,
 });
 

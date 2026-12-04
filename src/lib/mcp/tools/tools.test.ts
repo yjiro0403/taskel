@@ -16,7 +16,7 @@ const AUTH: McpAuth = {
     tokenId: uuid(2),
     tokenName: 'Beacon',
     tokenPrefix: 'tsk_mcp_AbCdEfGh',
-    scopes: ['tasks:read', 'tasks:create'],
+    scopes: ['tasks:read', 'tasks:create', 'tasks:update'],
     timezone: 'Asia/Tokyo',
     expiresAt: '2027-02-13T01:00:00+00:00',
 };
@@ -74,6 +74,16 @@ function fakeDb() {
                 completed_at: null,
             }),
         })),
+        updateTask: vi.fn<McpDb['updateTask']>(async (input) => ({
+            ok: true as const,
+            task: row({
+                id: input.taskId,
+                title: input.setTitle ? (input.title as string) : 'A社へ請求書を送る',
+                date: input.setDate ? input.date : '2026-11-05',
+                scheduled_start: input.setScheduledStart ? input.scheduledStart : null,
+                estimated_minutes: input.setEstimatedMinutes ? (input.estimatedMinutes as number) : 15,
+            }),
+        })),
         revokeSelf: vi.fn<McpDb['revokeSelf']>(async () => ({ ok: true as const })),
         logEvent: vi.fn<McpDb['logEvent']>(async () => undefined),
     };
@@ -107,7 +117,7 @@ function expectFailure(result: McpToolResult, code: keyof typeof MCP_TOOL_MESSAG
 }
 
 function expectNoDataCall() {
-    for (const name of ['daySnapshot', 'sectionsForCreate', 'search', 'getTask', 'createTask', 'revokeSelf'] as const) {
+    for (const name of ['daySnapshot', 'sectionsForCreate', 'search', 'getTask', 'createTask', 'updateTask', 'revokeSelf'] as const) {
         expect(db[name]).not.toHaveBeenCalled();
     }
 }
@@ -144,6 +154,7 @@ describe('dispatch', () => {
         ['taskel_list_tasks_for_day', {}, ['tasks:create']],
         ['taskel_search_tasks', { query: 'x' }, ['tasks:create']],
         ['taskel_get_task', { id: uuid(100) }, ['tasks:create']],
+        ['taskel_update_task', { id: uuid(100), title: 'x' }, ['tasks:read', 'tasks:create']],
     ] as const)('refuses %s without its scope, before any data call', async (name, args, scopes) => {
         expectFailure(await call(name, args, [...scopes]), 'SCOPE_FORBIDDEN');
         expect(db.logEvent).toHaveBeenCalledWith(name, 'SCOPE_FORBIDDEN');
@@ -189,7 +200,7 @@ describe('taskel_whoami', () => {
             token: {
                 name: 'Beacon',
                 prefix: 'tsk_mcp_AbCdEfGh',
-                scopes: ['tasks:read', 'tasks:create'],
+                scopes: ['tasks:read', 'tasks:create', 'tasks:update'],
                 expires_at: '2027-02-13T01:00:00.000Z',
                 days_until_expiry: 91,
             },
@@ -547,6 +558,74 @@ describe('taskel_create_task', () => {
     it('does not expose row ids of other tables', async () => {
         const result = await call('taskel_create_task', { title: 'x' });
         expect(JSON.stringify(result)).not.toMatch(/section_id|routine_id|completed_at/);
+    });
+});
+
+describe('taskel_update_task', () => {
+    const updated = () => db.updateTask.mock.calls[0][0];
+
+    it('updates every supported field and returns the updated task', async () => {
+        const result = data(await call('taskel_update_task', {
+            id: uuid(100),
+            title: '  更新後の請求書  ',
+            date: '2026-11-20',
+            scheduled_start: '09:30',
+            estimated_minutes: 0,
+        }));
+        expect(updated()).toEqual({
+            taskId: uuid(100),
+            argKeys: ['id', 'title', 'date', 'scheduled_start', 'estimated_minutes'],
+            title: '更新後の請求書',
+            date: '2026-11-20',
+            scheduledStart: '09:30',
+            estimatedMinutes: 0,
+            setTitle: true,
+            setDate: true,
+            setScheduledStart: true,
+            setEstimatedMinutes: true,
+        });
+        expect(result.task).toMatchObject({
+            id: uuid(100), title: '更新後の請求書', date: '2026-11-20',
+            scheduled_start: '09:30', estimated_minutes: 0,
+        });
+    });
+
+    it('updates only the supplied field', async () => {
+        await call('taskel_update_task', { id: uuid(100), estimated_minutes: 45 });
+        expect(updated()).toMatchObject({
+            taskId: uuid(100), title: null, date: null, scheduledStart: null,
+            estimatedMinutes: 45, setTitle: false, setDate: false,
+            setScheduledStart: false, setEstimatedMinutes: true,
+        });
+    });
+
+    it('maps a missing or out-of-scope task to NOT_FOUND', async () => {
+        db.updateTask.mockResolvedValue({ ok: false, code: 'NOT_FOUND' });
+        expectFailure(await call('taskel_update_task', { id: uuid(999), title: 'x' }), 'NOT_FOUND');
+    });
+
+    it.each([
+        {},
+        { id: uuid(100) },
+        { id: 'not-a-uuid', title: 'x' },
+        { id: uuid(100), title: '' },
+        { id: uuid(100), title: ' '.repeat(3) },
+        { id: uuid(100), title: 'x'.repeat(201) },
+        { id: uuid(100), title: 'line\nbreak' },
+        { id: uuid(100), date: '2026-02-30' },
+        { id: uuid(100), scheduled_start: '24:00' },
+        { id: uuid(100), estimated_minutes: -1 },
+        { id: uuid(100), estimated_minutes: 1441 },
+        { id: uuid(100), estimated_minutes: 1.5 },
+        { id: uuid(100), status: 'done' },
+        { id: uuid(100), project_id: uuid(9) },
+    ])('refuses invalid input %j without writing', async (args) => {
+        expectFailure(await call('taskel_update_task', args), 'INVALID_INPUT');
+        expectNoDataCall();
+    });
+
+    it('needs tasks:update only', async () => {
+        data(await call('taskel_update_task', { id: uuid(100), title: 'x' }, ['tasks:update']));
     });
 });
 

@@ -6,7 +6,7 @@ A stateless Streamable HTTP endpoint inside the Next.js app. Contract: `contract
 
 `POST /api/mcp` speaks one JSON-RPC message per request. It is for the owner's own assistant (AGIRU Beacon). The route never reads cookies and sends no CORS headers.
 
-Six tools, in this order:
+Seven tools, in this order:
 
 | Tool | Scope |
 |---|---|
@@ -15,9 +15,10 @@ Six tools, in this order:
 | `taskel_search_tasks` | `tasks:read` |
 | `taskel_get_task` | `tasks:read` |
 | `taskel_create_task` | `tasks:create` |
+| `taskel_update_task` | `tasks:update` |
 | `taskel_revoke_current_token` | any valid token |
 
-There is no update, complete, or delete tool. Memo, checklist, tags, and project ids are never read, searched, written, or returned.
+There is no complete or delete tool. Memo, checklist, tags, and project ids are never read, searched, written, or returned.
 
 The server name in `initialize` is `taskel-mcp-server` `1.0.0`, contract `1`. It is not the old stdio process. The route does not accept a Firebase refresh token or a Supabase session access token. The settings page (section 7) issues these tokens and no longer shows the browser session.
 
@@ -44,6 +45,7 @@ Functions `service_role` may execute:
 | `mcp_search_tasks` | Title search. Writes one audit row. |
 | `mcp_get_task` | One stored task, or a null task. Writes one audit row. |
 | `mcp_create_task` | Inserts one personal task. Writes one audit row. |
+| `mcp_update_task` | Partially updates one stored in-scope task. Writes one audit row. |
 | `mcp_log_event` | Writes a `denied` audit row. The only event it accepts is `denied`. |
 
 Internal helpers. Execute is revoked from `public`, `anon`, `authenticated`, and `service_role`. They run only inside the functions above:
@@ -62,12 +64,13 @@ Format `tsk_mcp_<8 chars>_<43 chars>`, 60 characters. `src/lib/mcp/token.ts` bui
 
 The database stores the SHA-256 hex of the whole token (`token_hash`, 64 lowercase hex digits, unique) and a 16-character display prefix (`token_prefix`). The prefix is the first 16 characters, `tsk_mcp_` plus the 8-character id portion, for example `tsk_mcp_AbCdEfGh`. It is not a secret. The plaintext is returned once, in the `201` body of `POST /api/mcp/tokens`, and is not logged.
 
-Scopes stored on a token are one or both of `tasks:read` and `tasks:create`, with no duplicates. The issue API does not accept a scope list. It accepts `access`:
+Scopes stored on a token are a unique subset of `tasks:read`, `tasks:create`, and `tasks:update`. The issue API does not accept a scope list. It accepts `access`:
 
 | `access` | Scopes stored |
 |---|---|
 | `read` | `tasks:read` |
 | `read_create` | `tasks:read`, `tasks:create` |
+| `read_create_update` | `tasks:read`, `tasks:create`, `tasks:update` |
 
 What a scope allows:
 
@@ -76,6 +79,7 @@ What a scope allows:
 | Any valid token | `taskel_whoami`, `taskel_revoke_current_token` |
 | `tasks:read` | `taskel_list_tasks_for_day`, `taskel_search_tasks`, `taskel_get_task` |
 | `tasks:create` | `taskel_create_task` |
+| `tasks:update` | `taskel_update_task` |
 
 `tools/list` returns only the tools the token may call, in the order above. `tools/call` checks the scope again, and the SQL function checks it a third time.
 
@@ -176,8 +180,8 @@ The same object is `structuredContent`. `content` is one text item: the JSON on 
 |---|---|---|
 | `INVALID_INPUT` | Invalid arguments. | Shape, dates, title, or search span refused. |
 | `SCOPE_FORBIDDEN` | This token does not have the required scope. | Scope check in the handler or in SQL. |
-| `TOOL_UNKNOWN` | Unknown tool. | Name is not one of the six. |
-| `NOT_FOUND` | Task not found. | `taskel_get_task` only. |
+| `TOOL_UNKNOWN` | Unknown tool. | Name is not one of the seven. |
+| `NOT_FOUND` | Task not found. | `taskel_get_task` or `taskel_update_task`. |
 | `CONFLICT` | This idempotency key was already used for a different request. | Create replay that does not match. |
 | `RATE_LIMITED` | Task creation limit reached. | Create caps. Not the HTTP 429. |
 | `INTERNAL_ERROR` | Internal error. | Unexpected failure, or a revoke that is neither ok nor `ALREADY_REVOKED`. |
@@ -243,6 +247,12 @@ Reading sections for the create is its own `mcp_day_snapshot` call (`p_tool = ta
 
 The success data is `{created, task}`. `task` is the task item without `completed_on`.
 
+### taskel_update_task
+
+Scope: `tasks:update`. Input: `id` (UUID, required) and at least one of `title` (1–200 characters after trimming), `date` (`YYYY-MM-DD`), `scheduled_start` (`HH:mm`, 00:00–23:59), or `estimated_minutes` (integer 0–1440). Unknown fields and a request containing only `id` are `INVALID_INPUT`. Title sanitization is identical to `taskel_create_task`.
+
+Only fields present in the request are changed. Status, project, section, memo, checklist, tags, actual minutes, and all other fields stay unchanged. The result is `{task: ...}` in the same shape as create. Another user's row, a shared-project row, a skipped row, and a virtual routine id are all `NOT_FOUND`, matching `taskel_get_task`. A stored in-scope routine occurrence is a task row and can be updated.
+
 ### taskel_revoke_current_token
 
 Scope: any valid token. Input: `{}`. Revokes the token bound to this request (`revoked_via = self`). Returns `{revoked: true}`. `ALREADY_REVOKED` is still success. The next request with that bearer is `401` `MCP_TOKEN_REVOKED`.
@@ -261,7 +271,7 @@ No body. `200` `{ready: true, tokens, recent}` or, when `mcp_list_tokens` is mis
 
 ### POST /api/mcp/tokens
 
-Body, strict object: `name` (trim, 1–60, no forbidden text characters), `access` (`read` or `read_create`), `expiresInDays` (30, 90, 180, or 365), `timezone` (IANA). Extra keys, a scope list, a caller-chosen secret, and a caller-chosen timestamp are `400`.
+Body, strict object: `name` (trim, 1–60, no forbidden text characters), `access` (`read`, `read_create`, or `read_create_update`), `expiresInDays` (30, 90, 180, or 365), `timezone` (IANA). Extra keys, a scope list, a caller-chosen secret, and a caller-chosen timestamp are `400`.
 
 Same-origin issue is limited to 10 per minute per IP (`mcp-token-issue`). The `429` from that limiter is `{error: "Too many requests"}` and has no `code`. It also sets `Retry-After` and the `X-RateLimit-*` headers.
 
@@ -274,6 +284,8 @@ Same-origin issue is limited to 10 per minute per IP (`mcp-token-issue`). The `4
 ### Settings > 連携
 
 `src/app/[locale]/settings/integrations/page.tsx` renders `McpTokensSection` under the heading 外部連携. The endpoint URL is `${window.location.origin}/api/mcp`, with a copy button. When the token list has loaded and `ready` is false, the screen shows 「サーバーの準備がまだです」 and 「データベースのマイグレーションがまだ適用されていません。」, and issuing is disabled. The token table columns are 名前, 接頭辞, 権限, タイムゾーン, 作成日, 最終使用, 有効期限, 状態, and 操作. An active row's 操作 is 取り消す, after a confirm. The issue form defaults the name to "Beacon", access to 読み取り＋追加, and expiry to 90 日. The time zone it sends is the browser's. A newly issued token is shown once, with a copy button, and the line 「この Mac で npm run beacon:taskel-link を実行して貼り付ける」. The last 20 audit rows are listed under 最近の利用. The page does not read the browser session or `NEXT_PUBLIC_FIREBASE_*`. The requirement 21 source test in `src/lib/mcp/__tests__/source.test.ts` runs: the page must not contain `refresh_token`, `access_token`, or `NEXT_PUBLIC_FIREBASE`.
+
+The issue form also offers 読み取り＋追加＋編集, which issues `read_create_update`. Existing tokens retain their original scopes; using the update tool requires issuing a new token with editing access.
 
 The nav label 「連携」 is the integrations item in `SettingsLayout`.
 
@@ -340,7 +352,7 @@ Unit tests: `npm test` (`vitest run`).
 
 ## 12. Known limits and non-goals
 
-- No update, complete, or delete. A token issued today cannot gain those verbs later; a new verb needs a new scope and a new token.
+- No complete or delete. Existing tokens do not gain `tasks:update`; update requires a newly issued token carrying that scope.
 - The create caps are per token. Two active tokens can each create 100 tasks in 24 hours.
 - Scope is the project's membership at read time. A task row in a project the user owns is out of scope while any other member exists. After that member leaves, `mcp_in_scope` is true and the row is returned, including a row that was inserted while the project still had that member.
 - `buildDayView` duplicates the client's `getMergedTasks` (`src/store/slices/taskSlice.ts`). `src/lib/mcp/dayView.test.ts` runs both on the same fixtures. Two differences are deliberate: shared-project rows are counted instead of listed, and the sort is fixed in `buildDayView` because the app sorts in its components.
