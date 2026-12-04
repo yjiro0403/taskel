@@ -70,7 +70,7 @@ afterEach(() => {
 describe('taskel MCP protocol', () => {
     it.each([
         {
-            scopes: ['tasks:read', 'tasks:create'] as McpScope[],
+            scopes: ['tasks:read', 'tasks:create', 'tasks:update'] as McpScope[],
             names: [...MCP_TOOL_NAMES],
         },
         {
@@ -86,6 +86,10 @@ describe('taskel MCP protocol', () => {
         {
             scopes: ['tasks:create'] as McpScope[],
             names: ['taskel_whoami', 'taskel_create_task', 'taskel_revoke_current_token'],
+        },
+        {
+            scopes: ['tasks:update'] as McpScope[],
+            names: ['taskel_whoami', 'taskel_update_task', 'taskel_revoke_current_token'],
         },
     ])('lists the tools for scopes $scopes', async ({ scopes, names }) => {
         const { ctx } = createFixtureContext(scopes);

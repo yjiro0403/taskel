@@ -1192,6 +1192,24 @@ export type Database = {
                 };
                 Returns: Json;
             };
+            mcp_update_task: {
+                Args: {
+                    p_arg_keys: string[];
+                    p_date: string | null;
+                    p_estimated_minutes: number | null;
+                    p_request_id: string | null;
+                    p_scheduled_start: string | null;
+                    p_set_date: boolean;
+                    p_set_estimated_minutes: boolean;
+                    p_set_scheduled_start: boolean;
+                    p_set_title: boolean;
+                    p_task_id: string;
+                    p_title: string | null;
+                    p_token_id: string;
+                    p_user_id: string;
+                };
+                Returns: Json;
+            };
             mcp_day_snapshot: {
                 Args: {
                     p_arg_keys: string[] | null;

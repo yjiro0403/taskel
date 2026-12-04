@@ -510,7 +510,7 @@ async function main() {
             issued = await issueToken(admin, {
                 userId: fixture.userA.id,
                 name: 'Beacon e2e',
-                scopes: ['tasks:read', 'tasks:create'],
+                scopes: ['tasks:read', 'tasks:create', 'tasks:update'],
                 days: 90,
                 timezone: args.timezone,
             });

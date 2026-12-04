@@ -160,6 +160,10 @@ describe('POST /api/mcp/tokens', () => {
     it('maps the access choice to scopes', async () => {
         await issue({ ...VALID_BODY, access: 'read' });
         expect(adminDb.issue.mock.calls[0][0].scopes).toEqual(['tasks:read']);
+
+        adminDb.issue.mockClear();
+        await issue({ ...VALID_BODY, access: 'read_create_update' });
+        expect(adminDb.issue.mock.calls[0][0].scopes).toEqual(['tasks:read', 'tasks:create', 'tasks:update']);
     });
 
     it.each([30, 90, 180, 365])('accepts an expiry of %i days', async (expiresInDays) => {

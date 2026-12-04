@@ -34,6 +34,7 @@ const IPS = {
     s1: '10.99.0.10',
     s2: '10.99.0.11',
     s3: '10.99.0.12',
+    s4: '10.99.0.16',
     r15: '10.99.0.13',
     r16: '10.99.0.14',
 };
@@ -359,7 +360,7 @@ async function main() {
         const userC = await createConfirmedUser(admin, `mcp-e2e-${tag}-c@example.test`);
         userIds.push(userC.id);
 
-        const aRw = await issueNamed(admin, fx.userA.id, 'A rw', ['tasks:read', 'tasks:create']);
+        const aRw = await issueNamed(admin, fx.userA.id, 'A rw', ['tasks:read', 'tasks:create', 'tasks:update']);
         const aRo = await issueNamed(admin, fx.userA.id, 'A ro', ['tasks:read']);
         const aCap = await issueNamed(admin, fx.userA.id, 'A cap', ['tasks:read', 'tasks:create']);
         const aRate = await issueNamed(admin, fx.userA.id, 'A rate', ['tasks:read']);
@@ -941,6 +942,45 @@ async function main() {
                     { ip: IPS.s2 }
                 ),
                 'CONFLICT'
+            );
+        });
+
+        await check('S4', 'story 4: partially update a saved task', async () => {
+            assertToolError(
+                await call(aRo.token, 'taskel_update_task', { id: fx.ids.open, title: '拒否される更新' }, { ip: IPS.s4 }),
+                'SCOPE_FORBIDDEN'
+            );
+            const allFields = toolData(
+                await call(
+                    aRw.token,
+                    'taskel_update_task',
+                    {
+                        id: fx.ids.open,
+                        title: '更新済み請求書',
+                        date: fx.today,
+                        scheduled_start: '09:30',
+                        estimated_minutes: 0,
+                    },
+                    { ip: IPS.s4 }
+                )
+            );
+            expect(allFields.task?.title === '更新済み請求書', `title ${allFields.task?.title}`);
+            expect(allFields.task?.scheduled_start === '09:30', `start ${allFields.task?.scheduled_start}`);
+            expect(allFields.task?.estimated_minutes === 0, `estimate ${allFields.task?.estimated_minutes}`);
+
+            const partial = toolData(
+                await call(aRw.token, 'taskel_update_task', { id: fx.ids.open, estimated_minutes: 45 }, { ip: IPS.s4 })
+            );
+            expect(partial.task?.title === '更新済み請求書', 'partial update changed title');
+            expect(partial.task?.scheduled_start === '09:30', 'partial update changed start');
+            expect(partial.task?.estimated_minutes === 45, `partial estimate ${partial.task?.estimated_minutes}`);
+            assertToolError(
+                await call(aRw.token, 'taskel_update_task', { id: fx.ids.shared, title: '共有更新' }, { ip: IPS.s4 }),
+                'NOT_FOUND'
+            );
+            assertToolError(
+                await call(aRw.token, 'taskel_update_task', { id: fx.ids.routineDaily, title: '仮想更新' }, { ip: IPS.s4 }),
+                'NOT_FOUND'
             );
         });
 

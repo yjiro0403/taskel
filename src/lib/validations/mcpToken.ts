@@ -7,13 +7,14 @@ import type { McpScope } from '@/lib/mcp/scopes';
 export const MCP_TOKEN_EXPIRY_DAYS = [30, 90, 180, 365] as const;
 export const MCP_TOKEN_DEFAULT_EXPIRY_DAYS = 90;
 
-export const MCP_TOKEN_ACCESS = ['read', 'read_create'] as const;
+export const MCP_TOKEN_ACCESS = ['read', 'read_create', 'read_create_update'] as const;
 export type McpTokenAccess = (typeof MCP_TOKEN_ACCESS)[number];
 
 /** What each access choice of the settings screen grants. */
 export const MCP_TOKEN_ACCESS_SCOPES: Readonly<Record<McpTokenAccess, McpScope[]>> = Object.freeze({
     read: ['tasks:read'],
     read_create: ['tasks:read', 'tasks:create'],
+    read_create_update: ['tasks:read', 'tasks:create', 'tasks:update'],
 });
 
 /**
