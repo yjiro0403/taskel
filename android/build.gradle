@@ -11,6 +11,9 @@ buildscript {
         classpath 'com.google.gms:google-services:4.4.4'
         // TaskelAlarm ローカルプラグイン（Kotlin）用
         classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.20'
+        // :wear（Compose for Wear OS）用。Kotlin 2.x は Compose コンパイラを
+        // この Gradle プラグイン経由で適用する（バージョンは Kotlin と揃える）。
+        classpath 'org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.1.20'
 
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files

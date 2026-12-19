@@ -15,4 +15,8 @@ ext {
     cordovaAndroidVersion = '14.0.1'
     // FCM（アラーム差分プッシュ）用 Firebase BoM
     firebaseBomVersion = '34.3.0'
+    // :wear（Pixel Watch）用。腕時計は Wear OS 4+（minSdk 33）のみ対応。
+    wearMinSdkVersion = 33
+    wearComposeVersion = '1.5.0'
+    kotlinxCoroutinesVersion = '1.10.1'
 }

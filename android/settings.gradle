@@ -1,4 +1,6 @@
 include ':app'
+// Pixel Watch (Wear OS) 単独動作アプリ。Capacitor とは混ぜない独立モジュール。
+include ':wear'
 include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
 
