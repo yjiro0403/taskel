@@ -238,6 +238,7 @@ export function mapDeviceToken(row: Tables['device_tokens']['Row']): DeviceToken
         userId: row.user_id,
         fcmToken: row.fcm_token,
         deviceName: row.device_name ?? undefined,
+        platform: row.platform === 'wear_os' ? 'wear_os' : 'android',
         updatedAt: new Date(row.updated_at).getTime(),
     };
 }

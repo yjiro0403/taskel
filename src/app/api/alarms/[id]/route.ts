@@ -6,7 +6,7 @@ import { parseJsonBody } from '@/lib/api/request';
 import { createClient } from '@/lib/supabase/server';
 import { mapAlarm } from '@/lib/supabase/mappers';
 import { isMissingRingingColumn, planAlarmPatch } from '@/lib/alarms/deviceReport';
-import { alarmDeletePush, alarmUpsertPush, sendAlarmPushToUser } from '@/lib/server/fcm';
+import { alarmDeletePush, alarmUpsertPush, sendAlarmPushToUser, sendAlarmRingingToWatches } from '@/lib/server/fcm';
 import { alarmUpdateSchema } from '@/lib/validations/alarm';
 import type { Database } from '@/types/supabase';
 
@@ -22,20 +22,37 @@ export async function PATCH(
 
         // 鳴動マークだけは、解除済みのアラームへ付けない。
         let currentStatus = 'scheduled';
+        // 既に鳴動中なら腕時計へ再通知しない。列が無い古い DB では通知自体を諦める。
+        let wasRinging = true;
         if (updates.ringing === true) {
             const { data: current, error: currentError } = await supabase
                 .from('alarms')
-                .select('status')
+                .select('status, ringing_at')
                 .eq('id', id)
                 .eq('user_id', user.id)
                 .maybeSingle();
-            if (currentError) {
+            if (currentError && isMissingRingingColumn(currentError)) {
+                const { data: legacy, error: legacyError } = await supabase
+                    .from('alarms')
+                    .select('status')
+                    .eq('id', id)
+                    .eq('user_id', user.id)
+                    .maybeSingle();
+                if (legacyError) {
+                    throw legacyError;
+                }
+                if (!legacy) {
+                    return jsonError('Alarm not found', 404);
+                }
+                currentStatus = legacy.status;
+            } else if (currentError) {
                 throw currentError;
-            }
-            if (!current) {
+            } else if (!current) {
                 return jsonError('Alarm not found', 404);
+            } else {
+                currentStatus = current.status;
+                wasRinging = Boolean(current.ringing_at);
             }
-            currentStatus = current.status;
         }
         const plan = planAlarmPatch(updates, currentStatus);
 
@@ -105,6 +122,9 @@ export async function PATCH(
         // status が scheduled 以外、または未来時刻への変更は、鳴っている音も止める。
         if (plan.push) {
             after(() => sendAlarmPushToUser(supabase, user.id, alarmUpsertPush(alarm)));
+        } else if (plan.setRingingAt === 'now' && !wasRinging && alarm.ringingAt !== undefined) {
+            // Web からの鳴動マークが新しく立ったときだけ、腕時計へ停止画面を出させる。
+            after(() => sendAlarmRingingToWatches(supabase, user.id, alarm));
         }
 
         return NextResponse.json({ alarm });

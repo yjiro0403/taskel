@@ -1,0 +1,71 @@
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+// Pixel Watch（Wear OS）単独動作アプリ。
+// - 腕時計から直接 taskel.vercel.app の /api/watch/* を呼ぶ（Data Layer 不使用）。
+// - applicationId はスマホ版と同じ com.taskel.app（同じ google-services.json で FCM を使うため）。
+// - google-services.json が無くてもビルド・動作する（FCM だけ無効になる）。
+android {
+    namespace = "com.taskel.wear"
+    compileSdk = rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        applicationId "com.taskel.app"
+        minSdkVersion rootProject.ext.wearMinSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0"
+        buildConfigField "String", "TASKEL_API_BASE", '"https://taskel.vercel.app"'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    kotlinOptions {
+        jvmTarget = '21'
+    }
+
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.core:core-ktx:$androidxCoreVersion"
+    implementation "androidx.activity:activity-compose:$androidxActivityVersion"
+    implementation "androidx.lifecycle:lifecycle-runtime-ktx:2.8.7"
+    implementation "androidx.lifecycle:lifecycle-runtime-compose:2.8.7"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$kotlinxCoroutinesVersion"
+    // PATCH（持ち物チェック）を送るため。HttpURLConnection は PATCH 非対応。
+    implementation "com.squareup.okhttp3:okhttp:4.12.0"
+
+    // Compose for Wear OS（Material 3 / TransformingLazyColumn / EdgeButton）
+    implementation "androidx.wear.compose:compose-material3:$wearComposeVersion"
+    implementation "androidx.wear.compose:compose-foundation:$wearComposeVersion"
+    implementation "androidx.wear.compose:compose-navigation:$wearComposeVersion"
+
+    // FCM（アラーム鳴動通知の受信）。google-services.json 無しでもコンパイルは通り、
+    // その場合は FirebaseApp が初期化されず受信・トークン取得が無効になるだけ。
+    implementation platform("com.google.firebase:firebase-bom:$firebaseBomVersion")
+    implementation "com.google.firebase:firebase-messaging"
+}
+
+// スマホ版 app モジュールと同じ方式: google-services.json があるときだけプラグインを適用する。
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("wear: google-services.json not found, FCM is disabled in this build")
+}

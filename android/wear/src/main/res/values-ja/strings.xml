@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">タスケル</string>
+
+    <!-- S-05 連携 -->
+    <string name="pair_title">タスケルと連携</string>
+    <string name="pair_instruction">パソコンかスマホで taskel.vercel.app/watch を開き、このコードを入力</string>
+    <string name="pair_code_valid">10分間有効</string>
+    <string name="pair_waiting">コードを準備中…</string>
+    <string name="pair_error">接続できません。再試行中…</string>
+
+    <!-- S-01 一覧 -->
+    <string name="section_running">実施中</string>
+    <string name="section_open">今日の予定</string>
+    <string name="section_done">完了</string>
+    <string name="empty_running">いま実施中のタスクはありません</string>
+    <string name="empty_today">今日のタスクはありません</string>
+    <string name="offline_at">オフライン・%1$s 時点</string>
+    <string name="offline_retry">接続してからもう一度</string>
+    <string name="loading">読み込み中…</string>
+    <string name="load_error">読み込めませんでした。しばらくして開き直してください。</string>
+    <string name="retry">再試行</string>
+
+    <!-- 時間表示 -->
+    <string name="remaining_min">残 %1$d分</string>
+    <string name="overrun_min">%1$d分超過</string>
+    <string name="elapsed_min">%1$d分経過</string>
+    <string name="estimate_min">見積 %1$d分</string>
+    <string name="actual_min">%1$d分</string>
+    <string name="started_at">開始 %1$s</string>
+    <string name="remaining_big">残り %1$s</string>
+    <string name="overrun_big">超過 %1$s</string>
+    <string name="elapsed_big">経過 %1$s</string>
+    <string name="section_label">セクション: %1$s</string>
+
+    <!-- S-02 / S-03 詳細 -->
+    <string name="action_start">開始</string>
+    <string name="action_complete">完了</string>
+    <string name="action_complete_next">完了して次へ</string>
+    <string name="next_prefix">次: %1$s</string>
+    <string name="action_pause">一時停止</string>
+    <string name="detail_memo">メモ</string>
+    <string name="detail_checklist">持ち物</string>
+    <string name="completing">完了します…</string>
+    <string name="undo">取り消し</string>
+    <string name="action_failed">失敗しました。接続してからもう一度。</string>
+    <string name="next_start_failed">完了しましたが、次のタスクを開始できませんでした。</string>
+
+    <!-- S-04 アラーム -->
+    <string name="alarm_ringing_title">スマホでアラームが鳴っています</string>
+    <string name="alarm_stop">停止</string>
+    <string name="alarm_snooze">スヌーズ</string>
+    <string name="alarm_stopped">止めました</string>
+    <string name="alarm_snoozed">%1$d分スヌーズしました</string>
+    <string name="alarm_channel_name">アラーム</string>
+    <string name="alarm_channel_desc">他の端末でアラームが鳴ったときに停止画面を出します</string>
+    <string name="alarm_fire_at">予定 %1$s</string>
+</resources>

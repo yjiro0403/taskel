@@ -27,10 +27,22 @@ export type AlarmPushData =
           label: string;
           snoozeMinutes: string;
           status: string;
+          /** epoch ms の文字列。空文字 = 鳴動中ではない（時計はこれで停止画面を閉じる）。 */
+          ringingAt: string;
       }
     | {
           type: 'alarm_delete';
           id: string;
+      }
+    | {
+          type: 'alarm_ringing';
+          id: string;
+          label: string;
+          taskTitle: string;
+          fireAt: string; // epoch ms の文字列
+          ringingAt: string; // epoch ms の文字列
+          /** スヌーズの分数。時計はこれで snooze の fireAt を計算する（既定 5）。 */
+          snoozeMinutes: string;
       };
 
 export function alarmUpsertPush(alarm: Alarm): AlarmPushData {
@@ -41,11 +53,29 @@ export function alarmUpsertPush(alarm: Alarm): AlarmPushData {
         label: alarm.label ?? '',
         snoozeMinutes: String(alarm.snoozeMinutes),
         status: alarm.status,
+        ringingAt: alarm.ringingAt === undefined ? '' : String(alarm.ringingAt),
     };
 }
 
 export function alarmDeletePush(alarmId: string): AlarmPushData {
     return { type: 'alarm_delete', id: alarmId };
+}
+
+export function alarmRingingPush(alarm: Alarm, taskTitle: string): AlarmPushData {
+    return {
+        type: 'alarm_ringing',
+        id: alarm.id,
+        label: alarm.label ?? '',
+        taskTitle,
+        fireAt: String(alarm.fireAt),
+        ringingAt: String(alarm.ringingAt ?? Date.now()),
+        snoozeMinutes: String(alarm.snoozeMinutes),
+    };
+}
+
+export interface AlarmPushOptions {
+    /** 指定すると、その platform の端末だけに送る（例: 腕時計のみへの鳴動通知）。 */
+    platform?: 'android' | 'wear_os';
 }
 
 interface FcmClient {
@@ -115,16 +145,21 @@ function isInvalidTokenError(status: number, body: unknown): boolean {
 export async function sendAlarmPushToUser(
     supabase: SupabaseClient<Database>,
     userId: string,
-    data: AlarmPushData
+    data: AlarmPushData,
+    options: AlarmPushOptions = {}
 ): Promise<void> {
     try {
         const client = getFcmClient();
         if (!client) return; // Firebase 未設定なら何もしない（Phase A/B 挙動を維持）
 
-        const { data: tokens, error } = await supabase
+        let query = supabase
             .from('device_tokens')
             .select('id, fcm_token')
             .eq('user_id', userId);
+        if (options.platform) {
+            query = query.eq('platform', options.platform);
+        }
+        const { data: tokens, error } = await query;
 
         if (error) {
             console.error('FCM: failed to load device tokens:', error);
@@ -185,5 +220,39 @@ export async function sendAlarmPushToUser(
     } catch (error) {
         // fire-and-forget: どんな失敗もここで握りつぶす
         console.error('FCM: sendAlarmPushToUser failed:', error);
+    }
+}
+
+/**
+ * 鳴り始めたアラームを腕時計（platform='wear_os'）だけへ知らせる。
+ * タスク連動アラームはタスク名も添える。fire-and-forget。
+ */
+export async function sendAlarmRingingToWatches(
+    supabase: SupabaseClient<Database>,
+    userId: string,
+    alarm: Alarm
+): Promise<void> {
+    try {
+        if (!getFcmClient()) return; // Firebase 未設定ならタスク名の読み出しもしない
+
+        let taskTitle = '';
+        if (alarm.taskId) {
+            const { data: task, error } = await supabase
+                .from('tasks')
+                .select('title')
+                .eq('id', alarm.taskId)
+                .maybeSingle();
+            if (error) {
+                console.error('FCM: failed to load task title for ringing push:', error);
+            } else if (task) {
+                taskTitle = task.title;
+            }
+        }
+
+        await sendAlarmPushToUser(supabase, userId, alarmRingingPush(alarm, taskTitle), {
+            platform: 'wear_os',
+        });
+    } catch (error) {
+        console.error('FCM: sendAlarmRingingToWatches failed:', error);
     }
 }

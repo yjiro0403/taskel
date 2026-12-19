@@ -25,6 +25,15 @@ export function hashDeviceSecret(secret: string): string {
     return createHash('sha256').update(secret).digest('hex');
 }
 
+/** Read the device secret header. Null when absent or not a plausible secret. */
+export function readDeviceSecretHeader(req: Request): string | null {
+    const secret = req.headers.get(DEVICE_SECRET_HEADER)?.trim();
+    if (!secret || secret.length < 32 || secret.length > 200) {
+        return null;
+    }
+    return secret;
+}
+
 /** True when this database has not applied the ringing_at column yet. */
 export function isMissingRingingColumn(error: unknown): boolean {
     if (!error || typeof error !== 'object') return false;

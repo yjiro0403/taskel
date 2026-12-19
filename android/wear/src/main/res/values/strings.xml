@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Taskel</string>
+
+    <!-- S-05 pairing -->
+    <string name="pair_title">Pair with Taskel</string>
+    <string name="pair_instruction">Open taskel.vercel.app/watch on your phone or PC and enter this code</string>
+    <string name="pair_code_valid">Valid for 10 minutes</string>
+    <string name="pair_waiting">Preparing code…</string>
+    <string name="pair_error">Could not connect. Retrying…</string>
+
+    <!-- S-01 list -->
+    <string name="section_running">In progress</string>
+    <string name="section_open">Today\'s tasks</string>
+    <string name="section_done">Done</string>
+    <string name="empty_running">No task in progress</string>
+    <string name="empty_today">No tasks for today</string>
+    <string name="offline_at">Offline – as of %1$s</string>
+    <string name="offline_retry">Connect and try again</string>
+    <string name="loading">Loading…</string>
+    <string name="load_error">Could not load. Swipe down later or reopen.</string>
+    <string name="retry">Retry</string>
+
+    <!-- time labels -->
+    <string name="remaining_min">%1$d min left</string>
+    <string name="overrun_min">%1$d min over</string>
+    <string name="elapsed_min">%1$d min elapsed</string>
+    <string name="estimate_min">Est %1$d min</string>
+    <string name="actual_min">%1$d min</string>
+    <string name="started_at">Started %1$s</string>
+    <string name="remaining_big">Left %1$s</string>
+    <string name="overrun_big">Over %1$s</string>
+    <string name="elapsed_big">Elapsed %1$s</string>
+    <string name="section_label">Section: %1$s</string>
+
+    <!-- S-02 / S-03 detail -->
+    <string name="action_start">Start</string>
+    <string name="action_complete">Done</string>
+    <string name="action_complete_next">Done &amp; next</string>
+    <string name="next_prefix">Next: %1$s</string>
+    <string name="action_pause">Pause</string>
+    <string name="detail_memo">Memo</string>
+    <string name="detail_checklist">Checklist</string>
+    <string name="completing">Completing…</string>
+    <string name="undo">Undo</string>
+    <string name="action_failed">Failed. Connect and try again.</string>
+    <string name="next_start_failed">Completed, but the next task could not be started.</string>
+
+    <!-- S-04 alarm -->
+    <string name="alarm_ringing_title">Alarm ringing on your phone</string>
+    <string name="alarm_stop">Stop</string>
+    <string name="alarm_snooze">Snooze</string>
+    <string name="alarm_stopped">Stopped</string>
+    <string name="alarm_snoozed">Snoozed %1$d min</string>
+    <string name="alarm_channel_name">Alarm</string>
+    <string name="alarm_channel_desc">Shows the stop screen when an alarm rings on another device</string>
+    <string name="alarm_fire_at">Scheduled %1$s</string>
+</resources>
