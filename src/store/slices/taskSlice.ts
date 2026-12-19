@@ -6,11 +6,10 @@ import {
     readStoredCurrentDate,
     writeStoredCurrentDate,
 } from '../../lib/calendarService';
-import { createVirtualRoutineTaskId } from '../../lib/tasks/virtualTask';
 import { tasksOnDate } from '../../lib/tasks/taskDateIndex';
 import { reuseVirtualTask } from '../../lib/tasks/reuseVirtualTask';
 import { withClearedNullables } from '../../lib/tasks/clearedUpdates';
-import { routineOccursOn } from '../../lib/routineUtils';
+import { mergeDayTasks } from '../../lib/tasks/mergeDayTasks';
 import {
     bulkCreateTaskRecords,
     bulkUpdateTaskOrderRecords,
@@ -476,8 +475,6 @@ export const createTaskSlice: StateCreator<StoreState, [], [], TaskSlice> = (set
 
     getMergedTasks: (dateStr: string) => {
         const { tasks, routines, tasksLoaded } = get();
-        const dbTasks = tasksOnDate(tasks, dateStr);
-        const virtualTasks: Task[] = [];
 
         // 【データ破壊防止】tasks のロードが完了するまでは仮想ルーチンタスクを合成しない。
         // 初期ロードは2フェーズ（routines 等が先着 → tasks が後着）のため、その窓では
@@ -488,51 +485,12 @@ export const createTaskSlice: StateCreator<StoreState, [], [], TaskSlice> = (set
         // 未ロード中は実タスク（= []）のみを返し、この経路を到達不能にする。
         // ※ ルーチン以外の挙動（実タスクの日付フィルタ・skipped 除外）は従来どおり。
         if (!tasksLoaded) {
-            return dbTasks.filter((task) => task.status !== 'skipped');
+            return tasksOnDate(tasks, dateStr).filter((task) => task.status !== 'skipped');
         }
 
-        routines.forEach((routine) => {
-            if (!routine.active) return;
-
-            // 頻度判定は純粋関数 routineOccursOn に集約（月末繰り上げ含む・単体テスト対象）
-            if (!routineOccursOn(routine, dateStr)) {
-                return;
-            }
-
-            const deterministicId = createVirtualRoutineTaskId(routine.id, dateStr);
-            const exists = dbTasks.some((task) => task.id === deterministicId || (task.routineId === routine.id && task.date === dateStr));
-            if (exists) {
-                return;
-            }
-
-            const sectionPeers = [
-                ...dbTasks.filter((task) => task.sectionId === routine.sectionId),
-                ...virtualTasks.filter((task) => task.sectionId === routine.sectionId),
-            ];
-            const maxPeerOrder = sectionPeers.length > 0
-                ? Math.max(...sectionPeers.map((task) => task.order ?? 0))
-                : 0;
-
-            virtualTasks.push(reuseVirtualTask({
-                id: deterministicId,
-                userId: routine.userId,
-                title: routine.title,
-                sectionId: routine.sectionId,
-                date: dateStr,
-                status: 'open',
-                estimatedMinutes: routine.estimatedMinutes,
-                actualMinutes: 0,
-                scheduledStart: routine.startTime,
-                order: maxPeerOrder + 1,
-                projectId: routine.projectId,
-                routineId: routine.id,
-                tags: routine.tags,
-                memo: routine.memo,
-                isVirtual: true,
-            }));
-        });
-
-        return [...dbTasks, ...virtualTasks].filter((task) => task.status !== 'skipped');
+        // 合成本体は mergeDayTasks（純粋関数）に共通化。Pixel Watch のサーバー API も
+        // 同じ関数を使うため、仮想タスクの生成規則はここと食い違わない。
+        return mergeDayTasks({ tasks, routines, date: dateStr, reuse: reuseVirtualTask });
     },
 
     resetTaskSlice: () => set({

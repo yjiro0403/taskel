@@ -35,7 +35,8 @@ import { TaskRowFlagsSync } from './taskRowFlags';
 import { canEditTask as canEditTaskPermission } from '@/lib/tasks/canEditTask';
 import { compareTasksForDisplay, sortTasksForDisplay } from '@/lib/tasks/taskOrder';
 import { buildTimelinePlayUpdate, buildTimelineStopUpdate } from '@/lib/timeline/actuals';
-import { buildActorToggleUpdate, closedRunFields, startedRunFields } from '@/lib/tasks/workActor';
+import { buildActorToggleUpdate } from '@/lib/tasks/workActor';
+import { buildCompleteTransition, buildStartTransition } from '@/lib/tasks/transitions';
 
 // AI チャットは framer-motion / @ai-sdk/react / react-markdown を引き込む。開くまでは
 // 右下のボタンしか見えないので、初期バンドルから外して別チャンクで後から読み込む。
@@ -237,13 +238,14 @@ function TaskList() {
         }
 
         const currentSectionId = getSectionForTime(sections, now);
-        const startedAt = now.getTime();
+        const transition = buildStartTransition(task, now.getTime());
+        if (!transition) return;
 
+        // 開始の計算（status/startedAt/ラン開始列）は transitions に共通化。セクション移動
+        // （現在時刻のセクションへ動かす）は Web 一覧だけの表示仕様なのでここで足す。
         await updateTask(task.id, {
-            status: 'in_progress',
-            startedAt,
+            ...transition,
             sectionId: currentSectionId,
-            ...startedRunFields(startedAt),
         });
     };
 
@@ -261,30 +263,13 @@ function TaskList() {
             return;
         }
 
-        const now = Date.now();
-        const elapsedMinutes = Math.round((now - task.startedAt) / 60000);
-
-        updateTask(task.id, {
-            status: 'done',
-            startedAt: undefined,
-            actualMinutes: (task.actualMinutes || 0) + elapsedMinutes,
-            completedAt: now,
-            ...closedRunFields(task, now, elapsedMinutes),
-        });
+        // 経過分の畳み込みは transitions に共通化（Pixel Watch API と同一計算）。
+        updateTask(task.id, buildCompleteTransition(task, Date.now()));
     };
 
     const handleStatusToggle = (task: Task) => {
         if (task.status === 'in_progress' && task.startedAt) {
-            const now = Date.now();
-            const elapsedMinutes = Math.round((now - task.startedAt) / 60000);
-
-            updateTask(task.id, {
-                status: 'done',
-                startedAt: undefined,
-                actualMinutes: (task.actualMinutes || 0) + elapsedMinutes,
-                completedAt: now,
-                ...closedRunFields(task, now, elapsedMinutes),
-            });
+            updateTask(task.id, buildCompleteTransition(task, Date.now()));
             return;
         }
 
