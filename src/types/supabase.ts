@@ -57,6 +57,7 @@ export type Database = {
                     device_secret_hash: string | null;
                     fcm_token: string;
                     id: string;
+                    platform: string;
                     updated_at: string;
                     user_id: string;
                 };
@@ -65,6 +66,7 @@ export type Database = {
                     device_secret_hash?: string | null;
                     fcm_token: string;
                     id?: string;
+                    platform?: string;
                     updated_at?: string;
                     user_id: string;
                 };
@@ -73,6 +75,7 @@ export type Database = {
                     device_secret_hash?: string | null;
                     fcm_token?: string;
                     id?: string;
+                    platform?: string;
                     updated_at?: string;
                     user_id?: string;
                 };
@@ -1124,6 +1127,69 @@ export type Database = {
                 };
                 Relationships: [];
             };
+            watch_pair_confirm_limits: {
+                Row: {
+                    consecutive_failures: number;
+                    locked_until: string | null;
+                    updated_at: string;
+                    user_id: string;
+                    window_attempts: number;
+                    window_started_at: string;
+                };
+                Insert: {
+                    consecutive_failures?: number;
+                    locked_until?: string | null;
+                    updated_at?: string;
+                    user_id: string;
+                    window_attempts?: number;
+                    window_started_at?: string;
+                };
+                Update: {
+                    consecutive_failures?: number;
+                    locked_until?: string | null;
+                    updated_at?: string;
+                    user_id?: string;
+                    window_attempts?: number;
+                    window_started_at?: string;
+                };
+                Relationships: [];
+            };
+            watch_pairings: {
+                Row: {
+                    approved_at: string | null;
+                    created_at: string;
+                    device_name: string | null;
+                    expires_at: string;
+                    id: string;
+                    revoked_at: string | null;
+                    secret_hash: string;
+                    user_code: string;
+                    user_id: string | null;
+                };
+                Insert: {
+                    approved_at?: string | null;
+                    created_at?: string;
+                    device_name?: string | null;
+                    expires_at: string;
+                    id?: string;
+                    revoked_at?: string | null;
+                    secret_hash: string;
+                    user_code: string;
+                    user_id?: string | null;
+                };
+                Update: {
+                    approved_at?: string | null;
+                    created_at?: string;
+                    device_name?: string | null;
+                    expires_at?: string;
+                    id?: string;
+                    revoked_at?: string | null;
+                    secret_hash?: string;
+                    user_code?: string;
+                    user_id?: string | null;
+                };
+                Relationships: [];
+            };
         };
         Views: Record<string, never>;
         Functions: {
@@ -1294,6 +1360,13 @@ export type Database = {
                     income_count: number;
                     income_total: string;
                 }[];
+            };
+            watch_pair_confirm: {
+                Args: {
+                    p_user_code: string;
+                    p_user_id: string;
+                };
+                Returns: Json;
             };
         };
         Enums: {

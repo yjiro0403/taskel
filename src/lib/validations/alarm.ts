@@ -31,11 +31,20 @@ export const alarmUpdateSchema = z
     { message: 'At least one field is required' }
   );
 
+export const devicePlatformSchema = z.enum(['android', 'wear_os']);
+
 export const deviceTokenUpsertSchema = z.object({
   fcmToken: z.string().trim().min(1).max(4096),
-  deviceName: z.string().trim().min(1).max(200).nullable().optional(),
+  deviceName: z
+    .string()
+    .trim()
+    .max(200)
+    .transform((value) => (value.length > 0 ? value : null))
+    .nullable()
+    .optional(),
   /** 端末が鳴動報告に使う秘密。サーバーは SHA-256 だけを保存する。 */
   deviceSecret: z.string().trim().min(32).max(200).optional(),
+  platform: devicePlatformSchema.optional(),
 });
 
 export const deviceAlarmReportSchema = z.object({

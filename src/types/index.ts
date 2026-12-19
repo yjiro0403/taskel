@@ -245,12 +245,15 @@ export interface Alarm {
     updatedAt: number;
 }
 
-// FCM 端末トークン（後続フェーズのプッシュ通知用。Phase A では登録APIのみ）。
+export type DevicePlatform = 'android' | 'wear_os';
+
+// FCM 端末トークン（Android / Wear OS のプッシュ通知用）。
 export interface DeviceToken {
     id: string;
     userId: string;
     fcmToken: string;
     deviceName?: string;
+    platform: DevicePlatform;
     updatedAt: number;
 }
 
