@@ -136,7 +136,7 @@ function assertInputShape(name: string, schema: InputSchema) {
         expect(keys).not.toContain('status');
         expect(keys).toEqual(['title', 'day', 'date', 'scheduled_start', 'estimated_minutes', 'idempotency_key']);
     }
-    if (name === 'taskel_get_task') {
+    if (name === 'taskel_get_task' || name === 'taskel_update_task') {
         expect(keys).toContain('id');
     } else {
         expect(keys).not.toContain('id');

@@ -141,7 +141,7 @@ describe('createMcpDb', () => {
         const instance = db();
         expect(Object.isFrozen(instance)).toBe(true);
         expect(Object.keys(instance).sort()).toEqual(
-            ['createTask', 'daySnapshot', 'getTask', 'logEvent', 'revokeSelf', 'search', 'sectionsForCreate'].sort()
+            ['createTask', 'daySnapshot', 'getTask', 'logEvent', 'revokeSelf', 'search', 'sectionsForCreate', 'updateTask'].sort()
         );
         expect(createAdminClient).not.toHaveBeenCalled();
     });
@@ -282,6 +282,42 @@ describe('createMcpDb', () => {
                 })
             ).resolves.toEqual({ ok: false, code });
         }
+    });
+
+    it('updateTask binds identity and passes only the supported partial-update fields', async () => {
+        rpc.mockResolvedValue(ok({ ok: true, task: taskRow }));
+        await expect(db().updateTask({
+            taskId: TASK,
+            argKeys: ['id', 'title', 'estimated_minutes'],
+            title: '更新後',
+            date: null,
+            scheduledStart: null,
+            estimatedMinutes: 0,
+            setTitle: true,
+            setDate: false,
+            setScheduledStart: false,
+            setEstimatedMinutes: true,
+        })).resolves.toEqual({ ok: true, task: taskRow });
+        expect(rpc).toHaveBeenCalledWith('mcp_update_task', {
+            ...bound,
+            p_task_id: TASK,
+            p_arg_keys: ['id', 'title', 'estimated_minutes'],
+            p_title: '更新後',
+            p_date: null,
+            p_scheduled_start: null,
+            p_estimated_minutes: 0,
+            p_set_title: true,
+            p_set_date: false,
+            p_set_scheduled_start: false,
+            p_set_estimated_minutes: true,
+        });
+
+        rpc.mockResolvedValueOnce(ok({ ok: false, code: 'NOT_FOUND' }));
+        await expect(db().updateTask({
+            taskId: TASK, argKeys: ['id', 'title'], title: 'x', date: null,
+            scheduledStart: null, estimatedMinutes: null, setTitle: true,
+            setDate: false, setScheduledStart: false, setEstimatedMinutes: false,
+        })).resolves.toEqual({ ok: false, code: 'NOT_FOUND' });
     });
 
     it('revokeSelf revokes only the bound token', async () => {

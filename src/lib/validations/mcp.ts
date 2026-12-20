@@ -80,6 +80,25 @@ export const mcpCreateTaskSchema = z
     })
     .refine((value) => value.day === undefined || value.date === undefined);
 
+export const mcpUpdateTaskSchema = z
+    .strictObject({
+        id: uuidString,
+        title: z.string().optional(),
+        date: dateString.optional(),
+        scheduled_start: z
+            .string()
+            .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+            .optional(),
+        estimated_minutes: z.number().int().min(0).max(1440).optional(),
+    })
+    .refine(
+        (value) =>
+            value.title !== undefined ||
+            value.date !== undefined ||
+            value.scheduled_start !== undefined ||
+            value.estimated_minutes !== undefined
+    );
+
 /**
  * Splits a search query into terms on whitespace. JavaScript's `\s` includes
  * the ideographic space (U+3000). Returns null when there are no terms, more than five, or

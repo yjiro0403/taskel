@@ -87,7 +87,7 @@ const hhmm = z.string().regex(/^\d{2}:\d{2}$/);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const visibleStatus = z.enum(['open', 'in_progress', 'done']);
 const anyStatus = z.enum(['open', 'in_progress', 'done', 'skipped']);
-const scopeList = z.array(z.enum(MCP_SCOPES)).min(1).max(2);
+const scopeList = z.array(z.enum(MCP_SCOPES)).min(1).max(3);
 
 const authResultSchema = z.discriminatedUnion('status', [
     z.object({
@@ -204,6 +204,12 @@ const createResultSchema = z.discriminatedUnion('ok', [
 ]);
 export type McpCreateResult = z.infer<typeof createResultSchema>;
 
+const updateResultSchema = z.discriminatedUnion('ok', [
+    z.object({ ok: z.literal(true), task: taskRowSchema }),
+    z.object({ ok: z.literal(false), code: z.enum(['INVALID_INPUT', 'NOT_FOUND']) }),
+]);
+export type McpUpdateResult = z.infer<typeof updateResultSchema>;
+
 const revokeResultSchema = z.discriminatedUnion('ok', [
     z.object({ ok: z.literal(true) }),
     z.object({ ok: z.literal(false), code: z.enum(['NOT_FOUND', 'ALREADY_REVOKED']) }),
@@ -309,6 +315,19 @@ export type McpCreateInput = {
     sectionId: string | null;
 };
 
+export type McpUpdateInput = {
+    taskId: string;
+    argKeys: string[];
+    title: string | null;
+    date: string | null;
+    scheduledStart: string | null;
+    estimatedMinutes: number | null;
+    setTitle: boolean;
+    setDate: boolean;
+    setScheduledStart: boolean;
+    setEstimatedMinutes: boolean;
+};
+
 export type McpDb = {
     /** Everything the day view needs for one date. */
     daySnapshot(date: string, argKeys: string[]): Promise<McpDaySnapshot>;
@@ -320,6 +339,7 @@ export type McpDb = {
     search(input: McpSearchInput): Promise<McpSearchResult>;
     getTask(taskId: string): Promise<McpTaskRow | null>;
     createTask(input: McpCreateInput): Promise<McpCreateResult>;
+    updateTask(input: McpUpdateInput): Promise<McpUpdateResult>;
     /** Revokes the token this object is bound to. */
     revokeSelf(): Promise<McpRevokeResult>;
     /** Records a handler-level denial. `tool` is stored only when it is a known-shaped name. */
@@ -398,6 +418,25 @@ export function createMcpDb(binding: McpDbBinding): McpDb {
                 p_section_id: input.sectionId,
             });
             return unwrap(createResultSchema, result);
+        },
+
+        async updateTask(input: McpUpdateInput) {
+            const result = await admin().rpc('mcp_update_task', {
+                p_user_id: userId,
+                p_token_id: tokenId,
+                p_request_id: requestId,
+                p_task_id: input.taskId,
+                p_arg_keys: input.argKeys,
+                p_title: input.title,
+                p_date: input.date,
+                p_scheduled_start: input.scheduledStart,
+                p_estimated_minutes: input.estimatedMinutes,
+                p_set_title: input.setTitle,
+                p_set_date: input.setDate,
+                p_set_scheduled_start: input.setScheduledStart,
+                p_set_estimated_minutes: input.setEstimatedMinutes,
+            });
+            return unwrap(updateResultSchema, result);
         },
 
         async revokeSelf() {

@@ -8,6 +8,7 @@ const allToolNames = [
     'taskel_search_tasks',
     'taskel_get_task',
     'taskel_create_task',
+    'taskel_update_task',
     'taskel_revoke_current_token',
 ] as const;
 
@@ -34,8 +35,16 @@ describe('toolsForScopes', () => {
         ]);
     });
 
-    it('returns every tool in MCP_TOOL_NAMES order when both scopes are present', () => {
-        expect(toolsForScopes(['tasks:read', 'tasks:create'])).toEqual([...allToolNames]);
+    it('adds the update tool for tasks:update', () => {
+        expect(toolsForScopes(['tasks:update'])).toEqual([
+            'taskel_whoami',
+            'taskel_update_task',
+            'taskel_revoke_current_token',
+        ]);
+    });
+
+    it('returns every tool in MCP_TOOL_NAMES order when all scopes are present', () => {
+        expect(toolsForScopes(['tasks:read', 'tasks:create', 'tasks:update'])).toEqual([...allToolNames]);
         expect([...MCP_TOOL_NAMES]).toEqual([...allToolNames]);
     });
 });
@@ -45,6 +54,8 @@ describe('canCallTool', () => {
         expect(canCallTool(['tasks:create'], 'taskel_create_task')).toBe(true);
         expect(canCallTool(['tasks:read'], 'taskel_create_task')).toBe(false);
         expect(canCallTool(['tasks:create'], 'taskel_get_task')).toBe(false);
+        expect(canCallTool(['tasks:update'], 'taskel_update_task')).toBe(true);
+        expect(canCallTool(['tasks:create'], 'taskel_update_task')).toBe(false);
         expect(canCallTool([], 'taskel_whoami')).toBe(true);
         expect(canCallTool([], 'taskel_revoke_current_token')).toBe(true);
     });
@@ -55,9 +66,8 @@ describe('MCP_TOOL_SCOPES', () => {
         expect(Object.keys(MCP_TOOL_SCOPES).sort()).toEqual([...MCP_TOOL_NAMES].sort());
     });
 
-    it('does not name an update, delete, or complete tool', () => {
+    it('does not name a delete or complete tool', () => {
         for (const name of MCP_TOOL_NAMES) {
-            expect(name).not.toContain('update');
             expect(name).not.toContain('delete');
             expect(name).not.toContain('complete');
         }
@@ -65,9 +75,10 @@ describe('MCP_TOOL_SCOPES', () => {
 });
 
 describe('isMcpScope', () => {
-    it('accepts the two scopes and rejects other values', () => {
+    it('accepts the three scopes and rejects other values', () => {
         expect(isMcpScope('tasks:read')).toBe(true);
         expect(isMcpScope('tasks:create')).toBe(true);
+        expect(isMcpScope('tasks:update')).toBe(true);
         expect(isMcpScope('tasks:delete')).toBe(false);
         expect(isMcpScope('')).toBe(false);
         expect(isMcpScope(42)).toBe(false);

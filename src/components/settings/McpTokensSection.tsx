@@ -53,7 +53,10 @@ function readIssuedToken(body: unknown): string | null {
 }
 
 const formatDateTime = (value: string) => new Date(value).toLocaleString('ja-JP');
-const accessLabel = (scopes: readonly string[]) => (scopes.includes('tasks:create') ? '読み取り＋追加' : '読み取り');
+const accessLabel = (scopes: readonly string[]) => {
+    if (scopes.includes('tasks:update')) return '読み取り＋追加＋編集';
+    return scopes.includes('tasks:create') ? '読み取り＋追加' : '読み取り';
+};
 
 function tokenStatus(token: McpTokenRecord, now: number): TokenStatus {
     if (token.revoked_at !== null) {
@@ -289,7 +292,7 @@ export default function McpTokensSection() {
                     <div>
                         <h3 className="font-semibold text-gray-900">MCP トークン</h3>
                         <p className="mt-0.5 text-xs text-gray-500">
-                            Beacon などの外部ツールが Taskel のタスクを読む・追加するためのトークンを発行します
+                            Beacon などの外部ツールが Taskel のタスクを読む・追加・編集するためのトークンを発行します
                         </p>
                     </div>
                 </div>
@@ -398,6 +401,10 @@ export default function McpTokensSection() {
                                 <fieldset>
                                     <legend className="text-sm font-medium text-gray-700">権限</legend>
                                     <div className="mt-2 flex flex-col gap-2">
+                                        <label className="flex items-center gap-2 text-sm text-gray-800">
+                                            <input type="radio" name="mcp-token-access" checked={access === 'read_create_update'} onChange={() => setAccess('read_create_update')} />
+                                            読み取り＋追加＋編集
+                                        </label>
                                         <label className="flex items-center gap-2 text-sm text-gray-800">
                                             <input type="radio" name="mcp-token-access" checked={access === 'read_create'} onChange={() => setAccess('read_create')} />
                                             読み取り＋追加

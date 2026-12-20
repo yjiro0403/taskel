@@ -14,6 +14,8 @@ import type {
     McpSearchInput,
     McpSearchResult,
     McpTaskRow,
+    McpUpdateInput,
+    McpUpdateResult,
 } from '@/lib/mcp/db';
 import type { McpScope } from '@/lib/mcp/scopes';
 
@@ -24,7 +26,7 @@ export const FIXTURE_AUTH: McpAuth = {
     tokenId: '22222222-2222-4222-8222-222222222222',
     tokenName: 'Beacon',
     tokenPrefix: 'tsk_mcp_AbCdEfGh',
-    scopes: ['tasks:read', 'tasks:create'],
+    scopes: ['tasks:read', 'tasks:create', 'tasks:update'],
     timezone: 'Asia/Tokyo',
     expiresAt: '2027-02-13T01:00:00+00:00',
 };
@@ -255,6 +257,26 @@ export function createFixtureDb(): McpDb & { calls: FixtureCall[] } {
                     actual_minutes: 0,
                     routine_id: null,
                     completed_at: null,
+                },
+            });
+        },
+
+        updateTask(input: McpUpdateInput): Promise<McpUpdateResult> {
+            calls.push({ method: 'updateTask', args: [input] });
+            if (input.taskId !== FIXTURE_INVOICE_TASK_ID) {
+                return Promise.resolve({ ok: false, code: 'NOT_FOUND' });
+            }
+            const current = invoiceRow();
+            return Promise.resolve({
+                ok: true,
+                task: {
+                    ...current,
+                    title: input.setTitle ? (input.title as string) : current.title,
+                    date: input.setDate ? input.date : current.date,
+                    scheduled_start: input.setScheduledStart ? input.scheduledStart : current.scheduled_start,
+                    estimated_minutes: input.setEstimatedMinutes
+                        ? (input.estimatedMinutes as number)
+                        : current.estimated_minutes,
                 },
             });
         },

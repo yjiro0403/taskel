@@ -6,6 +6,7 @@ import {
     mcpListTasksForDaySchema,
     mcpNoArgsSchema,
     mcpSearchTasksSchema,
+    mcpUpdateTaskSchema,
     splitMcpSearchTerms,
 } from './mcp';
 import { mcpTokenIdSchema, mcpTokenIssueSchema, MCP_TOKEN_ACCESS_SCOPES } from './mcpToken';
@@ -20,10 +21,11 @@ describe('MCP tool argument schemas', () => {
         expect(ok(mcpSearchTasksSchema, { query: 'x', ...extra })).toBe(false);
         expect(ok(mcpGetTaskSchema, { id: extra.user_id, ...extra })).toBe(false);
         expect(ok(mcpCreateTaskSchema, { title: 'x', ...extra })).toBe(false);
+        expect(ok(mcpUpdateTaskSchema, { id: extra.user_id, title: 'x', ...extra })).toBe(false);
     });
 
     it('every schema refuses a value that is not an object', () => {
-        for (const schema of [mcpNoArgsSchema, mcpListTasksForDaySchema, mcpSearchTasksSchema, mcpGetTaskSchema, mcpCreateTaskSchema]) {
+        for (const schema of [mcpNoArgsSchema, mcpListTasksForDaySchema, mcpSearchTasksSchema, mcpGetTaskSchema, mcpCreateTaskSchema, mcpUpdateTaskSchema]) {
             for (const value of [null, undefined, 'x', 1, [], true]) {
                 expect(ok(schema, value)).toBe(false);
             }
@@ -37,6 +39,7 @@ describe('MCP tool argument schemas', () => {
         expect(ok(mcpSearchTasksSchema, { query: '請求書', range: 'last_week' })).toBe(true);
         expect(ok(mcpGetTaskSchema, { id: '6f0c1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b' })).toBe(true);
         expect(ok(mcpCreateTaskSchema, { title: '請求書を送る', day: 'today', scheduled_start: '10:00', idempotency_key: 'k'.repeat(43) })).toBe(true);
+        expect(ok(mcpUpdateTaskSchema, { id: '6f0c1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b', title: '請求書を送る' })).toBe(true);
     });
 
     it('accepts an id without RFC version bits (older rows)', () => {
@@ -76,6 +79,7 @@ describe('MCP token request schemas', () => {
     it('read access never includes create', () => {
         expect(MCP_TOKEN_ACCESS_SCOPES.read).toEqual(['tasks:read']);
         expect(MCP_TOKEN_ACCESS_SCOPES.read_create).toEqual(['tasks:read', 'tasks:create']);
+        expect(MCP_TOKEN_ACCESS_SCOPES.read_create_update).toEqual(['tasks:read', 'tasks:create', 'tasks:update']);
     });
 
     it('has no non-expiring choice', () => {
